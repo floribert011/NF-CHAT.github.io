@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NF Chat</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
+:root{--blue:#0095f6;--bg:#fafafa;--panel:#fff;--text:#262626;--line:#dbdbdb;--muted:#777;--danger:#d93025}
+body{background:var(--bg);color:var(--text);display:flex;justify-content:center}
+body.dark{--bg:#121212;--panel:#1e1e1e;--text:#f5f5f5;--line:#383838;--muted:#aaa}
+.app-container{width:100%;max-width:480px;background:var(--panel);min-height:100vh;border-left:1px solid var(--line);border-right:1px solid var(--line);display:flex;flex-direction:column}
+header{padding:15px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-weight:bold;font-size:19px;position:sticky;top:0;background:var(--panel);z-index:5}
+.status-badge{font-size:11px;padding:5px 9px;border-radius:14px;background:#e8f5e9;color:#2e7d32}
+.status-badge.offline{background:#ffebee;color:#c62828}
+.screen{display:none;flex:1;padding:16px;overflow-y:auto;padding-bottom:85px}
+.screen.active{display:block}
+h2{font-size:22px;margin-bottom:8px}h3{margin-bottom:12px}
+p.help{font-size:13px;color:var(--muted);line-height:1.5;margin:5px 0 15px}
+input,textarea,select,button{font-size:14px;border-radius:8px}
+input,textarea,select{width:100%;padding:12px;border:1px solid var(--line);background:var(--panel);color:var(--text);outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--blue)}
+button{padding:12px;border:0;background:var(--blue);color:white;font-weight:bold;cursor:pointer}
+button.secondary{background:#777}button.danger{background:#d93025}button.light{background:transparent;color:var(--blue);border:1px solid var(--line)}
+button:active{opacity:.8}
+.auth-wrap{max-width:390px;margin:35px auto 20px}
+.auth-form{display:flex;flex-direction:column;gap:11px}
+.auth-form label,.field label{font-size:13px;font-weight:bold;display:block;margin-bottom:5px}
+.field{margin-bottom:12px}
+.error{display:none;color:var(--danger);background:#ffefee;border:1px solid #f2b8b5;border-radius:7px;padding:9px;font-size:13px;line-height:1.4}
+.success{display:none;color:#187a36;background:#eaf7ee;border-radius:7px;padding:9px;font-size:13px}
+.auth-switch{text-align:center;font-size:13px;margin-top:15px}
+.link{color:var(--blue);font-weight:bold;cursor:pointer}
+.stories{display:flex;gap:13px;overflow-x:auto;padding-bottom:15px;border-bottom:1px solid var(--line);margin-bottom:15px}
+.story{text-align:center;font-size:12px;min-width:60px}
+.story-circle{width:56px;height:56px;border-radius:50%;background:linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888);padding:2px;margin:0 auto 4px}
+.story-inner{width:100%;height:100%;background:var(--panel);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;color:var(--text)}
+.story{border:0;background:none;color:inherit;cursor:pointer}
+.story-viewer{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.96);display:flex;align-items:center;justify-content:center;flex-direction:column;padding:24px}
+.story-viewer img,.story-viewer video{max-width:min(92vw,520px);max-height:78vh;object-fit:contain;border-radius:12px}
+.story-close{position:absolute;top:18px;right:22px;background:transparent;color:white;border:0;font-size:38px;cursor:pointer}
+.story-viewer p{color:white;max-width:520px;text-align:center}
+
+.post-creator{display:flex;gap:8px;margin-bottom:18px}.post-creator input{flex:1;min-width:0}
+.post-card{border:1px solid var(--line);border-radius:9px;padding:12px;margin-bottom:14px}
+.social-actions{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:10px 0}
+.social-actions button{padding:8px 10px;font-size:12px;border:1px solid var(--line);background:transparent;color:var(--text);font-weight:600}
+.social-actions button.liked{color:#e1306c;border-color:#e1306c}
+.social-comments{border-top:1px solid var(--line);padding-top:8px;margin-top:8px;font-size:12px;line-height:1.5}
+.social-comments p{margin:4px 0;overflow-wrap:anywhere}
+.social-follow{margin-left:auto}
+.story-viewer .social-actions button{color:white;border-color:#777}
+.story-viewer .social-comments{color:white;border-color:#777}
+.post-header{font-weight:bold;margin-bottom:8px;font-size:14px}
+.post-img{width:100%;min-height:120px;background:#eee;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#777;margin-bottom:8px}
+.reel-card{min-height:390px;background:#111;color:white;border-radius:12px;display:flex;flex-direction:column;justify-content:flex-end;padding:14px;margin-bottom:15px;overflow:hidden}.reel-card video{width:100%;max-height:70vh;object-fit:contain;background:#000;border-radius:8px}.reel-card .reel-caption{overflow-wrap:anywhere}.reel-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
+.chat-messages{height:350px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px}
+.msg{padding:9px 12px;border-radius:15px;max-width:82%;font-size:14px;background:var(--blue);color:white;align-self:flex-end;overflow-wrap:anywhere}
+
+.msg-status{font-size:10px;opacity:.8;display:block;text-align:right;margin-top:3px}
+
+.search-bar{display:flex;gap:8px;margin:10px 0 14px}
+.search-bar input{min-width:0;flex:1}
+.search-bar button{flex-shrink:0}
+.post-media{width:100%;max-height:420px;object-fit:contain;background:#111;border-radius:8px;margin-top:10px}
+.search-result{border:1px solid var(--line);border-radius:9px;padding:12px;margin:9px 0}
+.search-result .sub{font-size:12px;color:var(--muted);margin-top:4px}
+.conversation-item,.person-item{border:1px solid var(--line);border-radius:9px;padding:12px;margin:8px 0;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.conversation-item button,.person-item button{white-space:nowrap}
+.conversation-item .meta,.person-item .meta{min-width:0;overflow-wrap:anywhere}
+.chat-messages .msg.other{align-self:flex-start;background:#e9e9e9;color:#222}
+#group-members{min-height:105px}
+
+nav{position:fixed;bottom:0;width:100%;max-width:480px;background:var(--panel);border-top:1px solid var(--line);display:none;justify-content:space-around;padding:8px 2px;z-index:10}
+nav button{background:transparent;color:var(--muted);padding:7px 4px;font-size:11px;flex:1}
+nav button.active-tab{color:var(--blue)}
+.profile-top{text-align:center;padding:12px 0 18px}
+.avatar{width:100px;height:100px;border-radius:50%;background:#e8e8e8;display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:bold;color:#555;margin:0 auto 12px;overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.profile-stats{display:flex;justify-content:center;gap:35px;margin:18px 0}
+.profile-stats div{text-align:center;font-size:13px}.profile-stats strong{display:block;font-size:17px}
+.bio{font-size:14px;white-space:pre-wrap;margin:12px 0}
+.section-title{font-size:15px;font-weight:bold;margin:20px 0 9px}
+.setting-row{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;background:transparent;color:var(--text);border:1px solid var(--line);padding:14px;margin-bottom:8px;font-weight:normal}
+.setting-row small{display:block;color:var(--muted);margin-top:4px;font-size:12px}
+.setting-row .arrow{color:var(--muted);font-size:18px}
+.panel{border:1px solid var(--line);border-radius:9px;padding:13px;margin:12px 0}
+.inline-actions{display:flex;gap:8px}.inline-actions button{flex:1}
+hr{border:0;border-top:1px solid var(--line);margin:15px 0}
+@media(min-width:600px){.app-container{box-shadow:0 0 12px #0001}}
+</style>
+</head>
+<body>
+<div class="app-container">
+<header><span>NF Chat</span><span id="network-status" class="status-badge">Local demo</span></header>
+
+<!-- CREATE ACCOUNT -->
+<section id="signup-screen" class="screen active">
+ <div class="auth-wrap">
+  <h2>Create your account</h2><p class="help">Join NF Chat and connect with people.</p>
+  <div id="signup-error" class="error"></div>
+  <form id="signup-form" class="auth-form" novalidate>
+   <div class="field"><label for="first-name">First name</label><input id="first-name" autocomplete="given-name" placeholder="Enter first name"></div>
+   <div class="field"><label for="last-name">Last name</label><input id="last-name" autocomplete="family-name" placeholder="Enter last name"></div>
+   <div class="field"><label for="dob">Date of birth</label><input id="dob" type="date"></div>
+   <div class="field"><label for="new-username">Username</label><input id="new-username" autocomplete="username" placeholder="Choose a username"></div>
+   <div class="field"><label for="new-contact">Gmail or phone number</label><input id="new-contact" autocomplete="email" placeholder="example@gmail.com or phone number"></div>
+   <div class="field"><label for="new-password">Create password</label><input id="new-password" type="password" autocomplete="new-password" placeholder="At least 8 characters"></div>
+   <div class="field"><label for="confirm-password">Confirm password</label><input id="confirm-password" type="password" autocomplete="new-password" placeholder="Enter password again"></div>
+   <button type="submit">Create Account</button>
+  </form>
+  <div class="auth-switch">Already have an account? <span class="link" onclick="showScreen('login-screen')">Log In</span></div>
+ </div>
+</section>
+
+<!-- LOGIN -->
+<section id="login-screen" class="screen">
+ <div class="auth-wrap">
+  <h2>Welcome back</h2><p class="help">Log in with your username, Gmail, or phone number.</p>
+  <div id="login-error" class="error"></div>
+  <form id="login-form" class="auth-form" novalidate>
+   <div class="field"><label for="login-id">Username, Gmail or phone</label><input id="login-id" autocomplete="username" placeholder="Enter your login details"></div>
+   <div class="field"><label for="login-password">Password</label><input id="login-password" type="password" autocomplete="current-password" placeholder="Enter password"></div>
+   <button type="submit">Log In</button>
+  </form>
+  <div class="auth-switch">New to NF Chat? <span class="link" onclick="showScreen('signup-screen')">Create Account</span></div>
+ </div>
+</section>
+
+<!-- FEED -->
+<section id="feed-screen" class="screen">
+ <div class="stories" id="stories-list">
+  <button class="story" type="button" onclick="openStoryPicker()" style="border:0;background:none;color:inherit;cursor:pointer">
+   <div class="story-circle"><div class="story-inner">+</div></div>Your Story
+  </button>
+ </div>
+ <input id="story-file" type="file" accept="image/*,video/*" hidden onchange="uploadStory()">
+ <div class="search-bar"><input id="global-search" placeholder="Search people, posts, videos..." oninput="runSearch(this.value)"><button onclick="showScreen('search-screen')">Search</button></div>
+ <div class="post-creator"><input id="post-text" placeholder="Write a caption..."><button onclick="addPost()">Post</button></div>
+ <div class="field"><label for="post-file">Attach a photo or video</label><input id="post-file" type="file" accept="image/*,video/*" onchange="previewPostFile()"><p class="help">Images and videos up to 3 MB can be attached in this local demo.</p><div id="post-file-preview"></div></div>
+ <div id="feed-list"></div>
+</section>
+
+<!-- STORY VIEWER -->
+<div id="story-viewer" class="story-viewer" style="display:none" onclick="closeStoryViewer()">
+ <button type="button" class="story-close" onclick="event.stopPropagation();closeStoryViewer()">×</button>
+ <div id="story-viewer-content" onclick="event.stopPropagation()"></div>
+ <p id="story-viewer-caption"></p>
+ <div id="story-viewer-actions" class="social-actions" onclick="event.stopPropagation()"></div>
+</div>
+
+<!-- SEARCH -->
+<section id="search-screen" class="screen">
+ <h2>Search NF Chat</h2>
+ <p class="help">Search registered users, captions, posts, photos and videos available in this NF Chat browser.</p>
+ <div class="search-bar"><input id="search-query" placeholder="Search people, posts, videos..." oninput="runSearch(this.value)"></div>
+ <div class="inline-actions" style="margin:10px 0"><button class="light" onclick="setSearchType('all')">All</button><button class="light" onclick="setSearchType('users')">People</button><button class="light" onclick="setSearchType('posts')">Posts</button><button class="light" onclick="setSearchType('videos')">Videos</button></div>
+ <div id="search-results"></div>
+</section>
+
+<!-- REELS -->
+<section id="reels-screen" class="screen">
+ <h2>Reels</h2>
+ <p class="help">Create a short vertical video and share it with people using this NF Chat browser.</p>
+ <div class="panel">
+  <h3>Create a Reel</h3>
+  <div class="field"><label for="reel-caption">Caption</label><textarea id="reel-caption" rows="2" placeholder="Write a caption for your reel..."></textarea></div>
+  <div class="field"><label for="reel-file">Choose a video</label><input id="reel-file" type="file" accept="video/*" onchange="previewReel()"><p class="help">Video only · up to 3 MB in this browser-only demo.</p><div id="reel-preview"></div></div>
+  <button onclick="publishReel()">＋ Publish Reel</button>
+ </div>
+ <div id="reels-list"></div>
+</section>
+
+<!-- CHAT -->
+<section id="chat-screen" class="screen">
+ <h2>Messages</h2><p class="help">Choose a private conversation or a group. Conversations are separated by recipient. This browser-only version stores data locally; it is not end-to-end encrypted or synced between devices.</p>
+ <div class="panel">
+  <strong>Friends</strong><p class="help">People you follow. Tap Chat to open a conversation instantly.</p>
+  <div id="chat-friends-list"></div>
+ </div>
+ <div class="panel">
+  <div class="field"><label for="new-chat-user">Start a private chat</label><select id="new-chat-user"><option value="">Choose a registered account</option></select></div>
+  <button onclick="startPrivateChat()">Open conversation</button>
+  <button class="light" onclick="showScreen('people-screen')">Find people</button>
+ </div>
+ <div class="panel">
+  <strong>Groups</strong>
+  <div class="field" style="margin-top:10px"><label for="group-name">New group name</label><input id="group-name" placeholder="e.g. Classmates"></div>
+  <div class="field"><label for="group-members">Select registered members</label><select id="group-members" multiple size="4"></select></div>
+  <button onclick="createGroup()">Create group</button>
+ </div>
+ <div id="conversation-list"></div>
+ <div id="active-conversation" class="panel" style="display:none">
+  <h3 id="conversation-title">Conversation</h3>
+  <p class="help" id="conversation-kind"></p>
+  <div class="chat-messages" id="chat-box"></div>
+  <div class="post-creator"><input id="chat-input" placeholder="Write a message..." onkeydown="if(event.key==='Enter')sendMessage()"><button onclick="sendMessage()">Send</button></div>
+ </div>
+</section>
+
+<section id="people-screen" class="screen">
+ <h2>People</h2><p class="help">Only accounts registered in NF Chat appear here. Your own account is excluded.</p>
+ <div id="people-list"></div>
+</section>
+
+<section id="public-profile-screen" class="screen">
+ <button class="light" onclick="showScreen('search-screen')">← Back to search</button>
+ <div class="profile-top">
+  <div class="avatar" id="public-avatar">?</div>
+  <h2 id="public-name">User</h2><p class="help" id="public-handle">@username</p>
+  <div class="profile-stats"><div><strong id="public-post-count">0</strong>Posts</div><div><strong id="public-follower-count">0</strong>Followers</div><div><strong id="public-following-count">0</strong>Following</div></div>
+  <p class="bio" id="public-bio"></p>
+  <div class="inline-actions"><button id="public-follow-button" onclick="togglePublicFollow()">Follow</button><button class="light" id="public-message-button" onclick="messagePublicUser()">Message</button></div>
+ </div>
+ <h3>Posts</h3><div id="public-user-posts"></div>
+</section>
+
+<section id="following-screen" class="screen">
+ <h2>Following</h2><div id="following-list"></div>
+</section>
+
+<section id="followers-screen" class="screen">
+ <h2>Followers</h2><div id="followers-list"></div>
+</section>
+
+<!-- PROFILE -->
+<section id="profile-screen" class="screen">
+ <h2>My Profile</h2>
+ <div class="profile-top">
+  <div class="avatar" id="profile-avatar">?</div>
+  <h3 id="profile-name">Your Name</h3><p id="profile-handle" class="help">@username</p>
+  <div class="profile-stats"><div><strong id="post-count">0</strong>Posts</div><div onclick="showScreen('followers-screen')" style="cursor:pointer"><strong id="follower-count">0</strong>Followers</div><div onclick="showScreen('following-screen')" style="cursor:pointer"><strong id="following-count">0</strong>Following</div></div>
+  <p class="bio" id="profile-bio">Add a short bio about yourself.</p>
+  <button class="light" onclick="openEditProfile()">Edit Profile</button>
+ </div>
+ <div class="panel"><strong>Account information</strong><p class="help" id="profile-contact"></p><p class="help" id="profile-birthday"></p></div>
+ <h3>Your posts</h3><div id="my-posts"></div>
+</section>
+
+<!-- EDIT PROFILE -->
+<section id="edit-profile-screen" class="screen">
+ <h2>Edit Profile</h2><p class="help">Update the information people see on your profile.</p>
+ <div id="profile-error" class="error"></div>
+ <div class="field"><label for="edit-fullname">Full name</label><input id="edit-fullname"></div>
+ <div class="field"><label for="edit-username">Username</label><input id="edit-username"></div>
+ <div class="field"><label for="edit-bio">Bio</label><textarea id="edit-bio" rows="4" maxlength="160" placeholder="Write something about yourself (max 160 characters)"></textarea></div>
+ <div class="field"><label for="edit-photo">Profile photo</label><input id="edit-photo" type="file" accept="image/*"></div>
+ <div class="inline-actions"><button onclick="saveProfile()">Save Changes</button><button class="secondary" onclick="showScreen('profile-screen')">Cancel</button></div>
+</section>
+
+<!-- SETTINGS -->
+<section id="settings-screen" class="screen">
+ <h2>Settings and privacy</h2><p class="help">Choose how your account works and how you use NF Chat.</p>
+ <div class="section-title">Your account</div>
+ <button class="setting-row" onclick="showScreen('profile-screen')"><span>👤 Edit your profile<small>Photo, name, username and bio</small></span><span class="arrow">›</span></button>
+ <button class="setting-row" onclick="showScreen('account-settings-screen')"><span>🔐 Account and security<small>Password, login and personal information</small></span><span class="arrow">›</span></button>
+ <div class="section-title">Personalization</div>
+ <button class="setting-row" onclick="showScreen('for-you-screen')"><span>✨ For You<small>Manage your recommendations and interests</small></span><span class="arrow">›</span></button>
+ <div class="section-title">Privacy and audience</div>
+ <button class="setting-row" onclick="showScreen('content-privacy-screen')"><span>👁 Who can see your content<small>Private account, posts and stories audience</small></span><span class="arrow">›</span></button>
+ <button class="setting-row" onclick="showScreen('interactions-screen')"><span>💬 How others can interact with you<small>Comments, messages, mentions and tags</small></span><span class="arrow">›</span></button>
+ <div class="section-title">Your experience</div>
+ <button class="setting-row" onclick="showScreen('what-you-see-screen')"><span>🎛 What you see<small>Muted words, content preferences and display</small></span><span class="arrow">›</span></button>
+ <button class="setting-row" onclick="showScreen('notification-screen')"><span>🔔 Notifications<small>Choose which alerts you receive</small></span><span class="arrow">›</span></button>
+ <button class="setting-row" onclick="toggleDarkMode()"><span>🌙 Dark mode<small>Switch between light and dark appearance</small></span><span class="arrow">↔</span></button>
+ <button class="setting-row" onclick="clearOfflineData()"><span>🗑 Clear local app data<small>Remove saved demo posts and messages from this device</small></span><span class="arrow">›</span></button>
+ <button class="setting-row" onclick="logout()"><span>↪ Log out<small>Sign out of this device</small></span><span class="arrow">›</span></button>
+</section>
+
+<!-- SETTINGS SUBPAGES -->
+<section id="for-you-screen" class="screen">
+ <h2>For You</h2><p class="help">Choose topics to help shape the posts recommended in your feed.</p>
+ <div class="panel">
+  <label><input class="topic" type="checkbox" value="Technology" style="width:auto"> Technology</label><hr>
+  <label><input class="topic" type="checkbox" value="Education" style="width:auto"> Education</label><hr>
+  <label><input class="topic" type="checkbox" value="Music" style="width:auto"> Music</label><hr>
+  <label><input class="topic" type="checkbox" value="Sports" style="width:auto"> Sports</label><hr>
+  <label><input class="topic" type="checkbox" value="News" style="width:auto"> News</label><hr>
+  <label><input class="topic" type="checkbox" value="Entertainment" style="width:auto"> Entertainment</label>
+ </div><button onclick="saveTopics()">Save preferences</button><button class="light" style="margin-left:6px" onclick="showScreen('settings-screen')">Back</button>
+</section>
+
+<section id="content-privacy-screen" class="screen">
+ <h2>Who can see your content</h2><p class="help">Control who can view your posts and stories. These settings are saved in this browser demo.</p>
+ <div class="field"><label for="account-privacy">Account privacy</label><select id="account-privacy"><option value="public">Public account</option><option value="private">Private account</option></select></div>
+ <div class="field"><label for="post-audience">Who can see your posts?</label><select id="post-audience"><option>Everyone</option><option>Followers</option><option>Only me</option></select></div>
+ <div class="field"><label for="story-audience">Who can see your stories?</label><select id="story-audience"><option>Everyone</option><option>Followers</option><option>Close friends</option><option>Only me</option></select></div>
+ <div class="field"><label for="activity-status">Show activity status</label><select id="activity-status"><option>On</option><option>Off</option></select></div>
+ <button onclick="saveSelectSettings(['account-privacy','post-audience','story-audience','activity-status'],'privacy')">Save changes</button> <button class="light" onclick="showScreen('settings-screen')">Back</button>
+</section>
+
+<section id="interactions-screen" class="screen">
+ <h2>How others can interact with you</h2><p class="help">Choose who can contact you or interact with your posts.</p>
+ <div class="field"><label for="message-setting">Who can send you messages?</label><select id="message-setting"><option>Everyone</option><option>Followers</option><option>No one</option></select></div>
+ <div class="field"><label for="comment-setting">Who can comment on your posts?</label><select id="comment-setting"><option>Everyone</option><option>Followers</option><option>No one</option></select></div>
+ <div class="field"><label for="mention-setting">Who can mention you?</label><select id="mention-setting"><option>Everyone</option><option>Followers</option><option>No one</option></select></div>
+ <div class="field"><label for="tag-setting">Who can tag you?</label><select id="tag-setting"><option>Everyone</option><option>Followers</option><option>No one</option></select></div>
+ <button onclick="saveSelectSettings(['message-setting','comment-setting','mention-setting','tag-setting'],'interactions')">Save changes</button> <button class="light" onclick="showScreen('settings-screen')">Back</button>
+</section>
+
+<section id="what-you-see-screen" class="screen">
+ <h2>What you see</h2><p class="help">Adjust your feed and viewing preferences.</p>
+ <div class="field"><label for="sensitive-content">Sensitive content</label><select id="sensitive-content"><option>Show less</option><option>Standard</option><option>Show more</option></select></div>
+ <div class="field"><label for="autoplay-setting">Video autoplay</label><select id="autoplay-setting"><option>On</option><option>Off</option></select></div>
+ <div class="field"><label for="language-setting">App language</label><select id="language-setting"><option>English</option><option>Kinyarwanda</option><option>French</option></select></div>
+ <div class="field"><label for="muted-words">Muted words (separate with commas)</label><textarea id="muted-words" rows="3" placeholder="Enter words you don't want to see"></textarea></div>
+ <button onclick="saveWhatYouSee()">Save changes</button> <button class="light" onclick="showScreen('settings-screen')">Back</button>
+</section>
+
+<section id="notification-screen" class="screen">
+ <h2>Notifications</h2><p class="help">Choose the notifications you want to receive.</p>
+ <div class="panel">
+  <label><input id="notify-likes" type="checkbox" style="width:auto"> Likes and reactions</label><hr>
+  <label><input id="notify-comments" type="checkbox" style="width:auto"> Comments</label><hr>
+  <label><input id="notify-followers" type="checkbox" style="width:auto"> New followers</label><hr>
+  <label><input id="notify-messages" type="checkbox" style="width:auto"> Messages</label>
+ </div><button onclick="saveNotifications()">Save changes</button> <button class="light" onclick="showScreen('settings-screen')">Back</button>
+</section>
+
+<section id="account-settings-screen" class="screen">
+ <h2>Account and security</h2><p class="help">Manage your account details. This demo does not send verification emails or SMS.</p>
+ <div class="panel"><strong>Login identity</strong><p id="account-identity" class="help"></p></div>
+ <div class="field"><label for="change-password">New password</label><input id="change-password" type="password" placeholder="At least 8 characters"></div>
+ <div class="field"><label for="change-password-confirm">Confirm new password</label><input id="change-password-confirm" type="password" placeholder="Repeat new password"></div>
+ <div id="password-error" class="error"></div>
+ <button onclick="changePassword()">Update password</button> <button class="light" onclick="showScreen('settings-screen')">Back</button>
+</section>
+
+<nav id="bottom-nav">
+ <button onclick="switchTab('feed-screen',this)" class="active-tab">⌂<br>Feed</button>
+ <button onclick="switchTab('reels-screen',this)">▶<br>Reels</button>
+ <button onclick="switchTab('chat-screen',this)">✉<br>Chat</button>
+ <button onclick="switchTab('search-screen',this)">⌕<br>Search</button>
+ <button onclick="switchTab('people-screen',this)">◎<br>People</button>
+ <button onclick="switchTab('profile-screen',this)">👤<br>Profile</button>
+ <button onclick="switchTab('settings-screen',this)">☰<br>Settings</button>
+</nav>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const get = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
+let currentUser = localStorage.getItem('currentUser') || '';
+let users = get('nfchat_users', []);
+let posts = get('nfchat_posts', []);
+let messages = get('nfchat_messages', []);
+let groups = get('nfchat_groups', []);
+let follows = get('nfchat_follows', []);
+let activeConversation = null;
+let searchType = 'all';
+let viewedProfileUsername = null;
+let stories = get('nfchat_stories', []).filter(st => Date.now() - st.created < 24*60*60*1000);
+try{localStorage.setItem('nfchat_stories',JSON.stringify(stories));}catch(e){}
+let reels = get('nfchat_reels', []);
+
+function showScreen(id){
+ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+ $(id).classList.add('active');
+ const main = ['feed-screen','reels-screen','chat-screen','search-screen','people-screen','profile-screen','settings-screen'].includes(id);
+ $('bottom-nav').style.display = currentUser && main ? 'flex' : 'none';
+ if(id==='profile-screen') renderProfile();
+ if(id==='feed-screen') renderStories();
+ if(id==='reels-screen') renderReels();
+ if(id==='chat-screen'){populateChatSelectors();renderChatFriends();renderConversationList();renderChat();}
+ if(id==='people-screen') renderPeople();
+ if(id==='search-screen') runSearch('');
+ if(id==='following-screen') renderFollowLists('following');
+ if(id==='followers-screen') renderFollowLists('followers');
+ if(id==='account-settings-screen') $('account-identity').textContent=currentUser;
+}
+function switchTab(id,btn){
+ showScreen(id);
+ document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active-tab'));
+ btn.classList.add('active-tab');
+}
+function showError(id,msg){$(id).textContent=msg;$(id).style.display='block'}
+function hideError(id){$(id).style.display='none';$(id).textContent=''}
+function normalize(s){return s.trim().toLowerCase()}
+function isEmail(s){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)}
+function isPhone(s){return /^\+?[0-9\s()-]{7,18}$/.test(s)}
+function validContact(s){return isEmail(s)||isPhone(s)}
+
+$('signup-form').addEventListener('submit',e=>{
+ e.preventDefault();hideError('signup-error');
+ const first=$('first-name').value.trim(),last=$('last-name').value.trim(),dob=$('dob').value;
+ const username=$('new-username').value.trim().replace(/^@/,'');
+ const contact=$('new-contact').value.trim(),password=$('new-password').value,confirm=$('confirm-password').value;
+ if(!first||!last||!dob||!username||!contact||!password||!confirm)return showError('signup-error','Please complete every field.');
+ const birth=new Date(dob),today=new Date();
+ if(Number.isNaN(birth.getTime())||birth>=today)return showError('signup-error','Please enter a valid date of birth in the past.');
+ if(username.length<3||!/^[a-zA-Z0-9._]+$/.test(username))return showError('signup-error','Username must be at least 3 characters and use only letters, numbers, dots or underscores.');
+ if(users.some(u=>normalize(u.username)===normalize(username)))return showError('signup-error','That username is already registered. Choose another one.');
+ if(!validContact(contact))return showError('signup-error','Enter a valid Gmail/email address or phone number.');
+ if(users.some(u=>normalize(u.contact)===normalize(contact)))return showError('signup-error','That Gmail or phone number is already registered.');
+ if(password.length<8)return showError('signup-error','Password must contain at least 8 characters.');
+ if(password!==confirm)return showError('signup-error','Passwords do not match.');
+ const user={first,last,fullName:first+' '+last,dob,username,contact,password,bio:'',photo:''};
+ users.push(user);localStorage.setItem('nfchat_users',JSON.stringify(users));
+ currentUser=username;localStorage.setItem('currentUser',currentUser);
+ enterDashboard();
+});
+$('login-form').addEventListener('submit',e=>{
+ e.preventDefault();hideError('login-error');
+ const identity=normalize($('login-id').value),password=$('login-password').value;
+ if(!identity||!password)return showError('login-error','Enter your username, Gmail or phone number and password.');
+ const user=users.find(u=>normalize(u.username)===identity||normalize(u.contact)===identity);
+ if(!user||user.password!==password)return showError('login-error','Incorrect login details. Check your username, Gmail or phone number and password.');
+ currentUser=user.username;localStorage.setItem('currentUser',currentUser);enterDashboard();
+});
+function me(){return users.find(u=>normalize(u.username)===normalize(currentUser))}
+function enterDashboard(){markCurrentUserOnline();showScreen('feed-screen');renderPosts();renderStories();renderReels();renderChat();updateStatus()}
+function logout(){currentUser='';localStorage.removeItem('currentUser');$('login-form').reset();$('signup-form').reset();showScreen('login-screen')}
+function openStoryPicker(){
+ const picker=$('story-file');
+ if(picker) picker.click();
+}
+function uploadStory(){
+ const file=$('story-file').files[0];
+ if(!file)return;
+ if(!file.type.startsWith('image/')&&!file.type.startsWith('video/')){
+  alert('Choose an image or video for your story.');$('story-file').value='';return;
+ }
+ if(file.size>3*1024*1024){
+  alert('Stories in this browser demo are limited to 3 MB.');$('story-file').value='';return;
+ }
+ const reader=new FileReader();
+ reader.onload=()=>{
+  stories=get('nfchat_stories',[]).filter(st=>Date.now()-st.created<24*60*60*1000);
+  stories.unshift({user:currentUser,media:reader.result,mediaType:file.type,fileName:file.name,created:Date.now()});
+  try{
+   localStorage.setItem('nfchat_stories',JSON.stringify(stories));
+   renderStories();
+   alert('Your story has been added. It will disappear after 24 hours in this browser demo.');
+  }catch(e){alert('Browser storage is full. Try a smaller file or remove older media.');}
+  $('story-file').value='';
+ };
+ reader.onerror=()=>alert('Could not read this file.');
+ reader.readAsDataURL(file);
+}
+function socialStoreKey(kind){
+ return kind==='post'?'nfchat_posts':kind==='reel'?'nfchat_reels':'nfchat_stories';
+}
+function socialItems(kind){
+ if(kind==='post')return posts;
+ if(kind==='reel')return reels;
+ stories= get('nfchat_stories',[]).filter(st=>Date.now()-st.created<24*60*60*1000);
+ return stories;
+}
+function saveSocialItems(kind,items){
+ try{localStorage.setItem(socialStoreKey(kind),JSON.stringify(items));return true}
+ catch(e){alert('Browser storage is full. Remove older uploaded media and try again.');return false}
+}
+function socialIdentity(item,kind){
+ return String(item.created||'')+'|'+normalize(item.user||'')+'|'+String(item.fileName||item.caption||item.text||kind);
+}
+function socialActionHTML(kind,item,index){
+ const likes=Array.isArray(item.likes)?item.likes:[];
+ const comments=Array.isArray(item.comments)?item.comments:[];
+ const liked=likes.some(u=>normalize(u)===normalize(currentUser));
+ const followButton=normalize(item.user)!==normalize(currentUser)
+  ?`<button class="social-follow" onclick="toggleFollow('${escapeHTML(item.user)}');refreshSocialViews()"> ${isFollowing(item.user)?'✓ Following':'＋ Follow'}</button>`:'';
+ const commentList=comments.length?`<div class="social-comments"><strong>Comments</strong>${comments.slice(-5).map(c=>`<p><b>@${escapeHTML(c.user)}</b> ${escapeHTML(c.text)}</p>`).join('')}</div>`:'';
+ return `<div class="social-actions">
+  <button class="${liked?'liked':''}" onclick="toggleSocialLike('${kind}',${index})">${liked?'♥ Liked':'♡ Like'} · ${likes.length}</button>
+  <button onclick="addSocialComment('${kind}',${index})">💬 Comment · ${comments.length}</button>
+  <button onclick="shareSocial('${kind}',${index})">↗ Share</button>
+  ${followButton}
+ </div>${commentList}`;
+}
+function toggleSocialLike(kind,index){
+ const items=socialItems(kind),item=items[index];if(!item)return;
+ item.likes=Array.isArray(item.likes)?item.likes:[];
+ const at=item.likes.findIndex(u=>normalize(u)===normalize(currentUser));
+ if(at>=0)item.likes.splice(at,1);else item.likes.push(currentUser);
+ if(!saveSocialItems(kind,items))return;
+ if(kind==='post')posts=items;else if(kind==='reel')reels=items;else stories=items;
+ refreshSocialViews();
+ if(kind==='story'&&activeStoryIndex!==null)viewStory(activeStoryIndex);
+}
+function addSocialComment(kind,index){
+ const items=socialItems(kind),item=items[index];if(!item)return;
+ const text=prompt('Write your comment:');if(!text||!text.trim())return;
+ item.comments=Array.isArray(item.comments)?item.comments:[];
+ item.comments.push({user:currentUser,text:text.trim(),created:Date.now()});
+ if(!saveSocialItems(kind,items))return;
+ if(kind==='post')posts=items;else if(kind==='reel')reels=items;else stories=items;
+ refreshSocialViews();
+ if(kind==='story'&&activeStoryIndex!==null)viewStory(activeStoryIndex);
+}
+async function shareSocial(kind,index){
+ const item=socialItems(kind)[index];if(!item)return;
+ const text=`${kind.toUpperCase()} by @${item.user}: ${item.caption||item.text||'Check this out on NF Chat'}`;
+ try{
+  if(navigator.share){await navigator.share({title:'NF Chat',text});}
+  else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);alert('Share text copied. Send it to your friends!');}
+  else{prompt('Copy this to share:',text);}
+ }catch(e){if(e.name!=='AbortError')prompt('Copy this to share:',text);}
+}
+function refreshSocialViews(){
+ renderPosts();renderReels();renderStories();
+ if($('profile-screen').classList.contains('active'))renderProfile();
+ if($('public-profile-screen').classList.contains('active')&&viewedProfileUsername)openPublicProfile(viewedProfileUsername);
+}
+function toggleFollowFromSocial(username){
+ if(!username||normalize(username)===normalize(currentUser))return;
+ toggleFollow(username);refreshSocialViews();
+}
+let activeStoryIndex=null;
+function renderStories(){
+ stories=get('nfchat_stories',[]).filter(st=>Date.now()-st.created<24*60*60*1000);
+ saveSocialItems('story',stories);
+ const box=$('stories-list');if(!box)return;
+ const mine=stories.filter(st=>normalize(st.user)===normalize(currentUser));
+ const others=stories.filter(st=>normalize(st.user)!==normalize(currentUser));
+ const ownButton=`<button class="story" type="button" onclick="openStoryPicker()" style="border:0;background:none;color:inherit;cursor:pointer"><div class="story-circle"><div class="story-inner">${mine.length?'●':'+'}</div></div>Your Story</button>`;
+ const otherButtons=others.map((st,i)=>`<button class="story" type="button" onclick="viewStory(${stories.indexOf(st)})" style="border:0;background:none;color:inherit;cursor:pointer"><div class="story-circle"><div class="story-inner">${escapeHTML((st.user||'?').slice(0,1).toUpperCase())}</div></div>@${escapeHTML(st.user)}</button>`).join('');
+ const ownView=mine.length?`<button class="story" type="button" onclick="viewStory(${stories.indexOf(mine[0])})" style="border:0;background:none;color:inherit;cursor:pointer"><div class="story-circle"><div class="story-inner">▶</div></div>View yours</button>`:'';
+ box.innerHTML=ownButton+ownView+otherButtons;
+}
+setInterval(()=>{const old=get('nfchat_stories',[]),fresh=old.filter(st=>Date.now()-st.created<24*60*60*1000);if(fresh.length!==old.length){stories=fresh;saveSocialItems('story',stories);renderStories();if(activeStoryIndex!==null)closeStoryViewer();}},60000);
+function viewStory(index){
+ stories=get('nfchat_stories',[]).filter(st=>Date.now()-st.created<24*60*60*1000);
+ saveSocialItems('story',stories);
+ const st=stories[index];if(!st)return;
+ activeStoryIndex=index;
+ const viewer=$('story-viewer'),content=$('story-viewer-content');
+ content.innerHTML=(st.mediaType||'').startsWith('video/')
+  ?`<video controls autoplay playsinline src="${st.media}"></video>`
+  :`<img src="${st.media}" alt="Story">`;
+ $('story-viewer-caption').textContent='@'+st.user+' · '+new Date(st.created).toLocaleString();
+ $('story-viewer-actions').innerHTML=socialActionHTML('story',st,index);
+ viewer.style.display='flex';
+}
+function closeStoryViewer(){
+ const viewer=$('story-viewer');
+ if(viewer){viewer.style.display='none';$('story-viewer-content').innerHTML='';$('story-viewer-actions').innerHTML='';}
+ activeStoryIndex=null;
+}
+function previewReel(){
+ const file=$('reel-file').files[0],box=$('reel-preview');box.innerHTML='';
+ if(!file)return;
+ if(!file.type.startsWith('video/')){alert('Please choose a video file for your reel.');$('reel-file').value='';return;}
+ if(file.size>3*1024*1024){alert('This browser-only demo supports reels up to 3 MB.');$('reel-file').value='';return;}
+ const url=URL.createObjectURL(file);box.innerHTML=`<video class="post-media" controls playsinline src="${url}"></video>`;
+}
+function publishReel(){
+ const file=$('reel-file').files[0],caption=$('reel-caption').value.trim();
+ if(!file)return alert('Choose a video before publishing your reel.');
+ if(!file.type.startsWith('video/'))return alert('Reels must be video files.');
+ if(file.size>3*1024*1024)return alert('Choose a video smaller than 3 MB.');
+ const reader=new FileReader();
+ reader.onload=()=>{
+  reels=get('nfchat_reels',[]);
+  reels.unshift({user:currentUser,caption,media:reader.result,mediaType:file.type,fileName:file.name,created:Date.now()});
+  try{localStorage.setItem('nfchat_reels',JSON.stringify(reels));}
+  catch(e){reels.shift();return alert('Browser storage is full. Remove older uploaded media or choose a smaller video.');}
+  $('reel-caption').value='';$('reel-file').value='';$('reel-preview').innerHTML='';renderReels();alert('Your reel has been published!');
+ };
+ reader.onerror=()=>alert('Could not read this video.');reader.readAsDataURL(file);
+}
+function renderReels(){
+ const box=$('reels-list');if(!box)return;
+ reels=get('nfchat_reels',[]);
+ box.innerHTML=reels.map((r,i)=>`<article class="reel-card"><video controls playsinline preload="metadata" src="${r.media}"></video><div class="reel-actions"><strong>@${escapeHTML(r.user)}</strong><small>${new Date(r.created).toLocaleDateString()}</small></div><p class="reel-caption">${escapeHTML(r.caption||'')}</p>${socialActionHTML('reel',r,i)}</article>`).join('')||'<p class="help">No reels yet. Be the first to upload one!</p>';
+}
+function previewPostFile(){
+ const file=$('post-file').files[0],box=$('post-file-preview');box.innerHTML='';
+ if(!file)return;
+ if(!file.type.startsWith('image/')&&!file.type.startsWith('video/')){alert('Choose an image or video file.');$('post-file').value='';return}
+ if(file.size>3*1024*1024){alert('This browser-only demo supports attachments up to 3 MB.');$('post-file').value='';return}
+ const url=URL.createObjectURL(file);
+ box.innerHTML=file.type.startsWith('video/')?`<video class="post-media" controls src="${url}"></video>`:`<img class="post-media" src="${url}" alt="Post preview">`;
+}
+function addPost(){
+ const text=$('post-text').value.trim(),file=$('post-file').files[0];
+ if(!text&&!file)return alert('Write a caption or attach a photo/video.');
+ const publish=media=>{
+  posts.unshift({user:currentUser,text,media:media||'',mediaType:file?file.type:'',fileName:file?file.name:'',created:Date.now()});
+  try{localStorage.setItem('nfchat_posts',JSON.stringify(posts))}
+  catch(e){posts.shift();return alert('Browser storage is full. Remove older media posts or use smaller files.')}
+  $('post-text').value='';$('post-file').value='';$('post-file-preview').innerHTML='';renderPosts();
+ };
+ if(file){
+  if(file.size>3*1024*1024)return alert('Choose a file smaller than 3 MB.');
+  const reader=new FileReader();reader.onload=()=>publish(reader.result);reader.onerror=()=>alert('Could not read this file.');reader.readAsDataURL(file);
+ }else publish('');
+}
+function postMediaHTML(p){
+ if(!p.media)return '';
+ if((p.mediaType||'').startsWith('video/'))return `<video class="post-media" controls preload="metadata" src="${p.media}"></video>`;
+ if((p.mediaType||'').startsWith('image/'))return `<img class="post-media" loading="lazy" src="${p.media}" alt="Post attachment">`;
+ return '';
+}
+function renderPosts(){
+ $('feed-list').innerHTML=posts.map((p,i)=>`<article class="post-card"><div class="post-header"><span class="link" onclick="openPublicProfile('${escapeHTML(p.user)}')">@${escapeHTML(p.user)}</span></div><p>${escapeHTML(p.text||'')}</p>${postMediaHTML(p)}${socialActionHTML('post',p,i)}</article>`).join('')||'<p class="help">No posts yet. Share a photo, video or update to get started.</p>';
+}
+function setSearchType(type){searchType=type;runSearch(($('search-query')?.value||$('global-search')?.value||''))}
+function runSearch(query){
+ const q=(query||'').trim().toLowerCase();
+ const results=$('search-results');if(!results)return;
+ const usersFound=users.filter(u=>normalize(u.username)!==normalize(currentUser)&&(!q||[u.fullName,u.first,u.last,u.username].some(v=>(v||'').toLowerCase().includes(q))));
+ const postsFound=posts.filter(p=>!q||[p.text,p.user,p.fileName].some(v=>(v||'').toLowerCase().includes(q)));
+ const visibleUsers=searchType==='all'||searchType==='users';
+ const visiblePosts=searchType==='all'||searchType==='posts';
+ const visibleVideos=searchType==='all'||searchType==='videos';
+ let html='';
+ if(visibleUsers)html+='<h3 class="section-title">People</h3>'+(usersFound.map(u=>`<div class="search-result"><button class="light" style="width:100%;text-align:left" onclick="openPublicProfile('${escapeHTML(u.username)}')"><strong>${escapeHTML(u.fullName)}</strong><div class="sub">@${escapeHTML(u.username)} · View profile</div></button><div class="inline-actions" style="margin-top:8px"><button class="light" onclick="toggleFollow('${escapeHTML(u.username)}')">${isFollowing(u.username)?'Following':'Follow'}</button><button onclick="openPrivateChat('${escapeHTML(u.username)}')">Message</button></div></div>`).join('')||'<p class="help">No matching registered users.</p>');
+ const filteredPosts=postsFound.filter(p=>visibleVideos?(searchType==='videos'?(p.mediaType||'').startsWith('video/'):true):false);
+ if(visiblePosts||visibleVideos){
+  const chosen=searchType==='videos'?filteredPosts:postsFound;
+  html+='<h3 class="section-title">'+(searchType==='videos'?'Videos':'Posts and media')+'</h3>'+(chosen.map(p=>`<article class="search-result"><strong>@${escapeHTML(p.user)}</strong><p>${escapeHTML(p.text||'')}</p>${postMediaHTML(p)}<div class="sub">${p.mediaType?(p.mediaType.startsWith('video/')?'Video':'Photo'):'Text post'}</div></article>`).join('')||'<p class="help">No matching posts or videos in this browser.</p>');
+ }
+ results.innerHTML=html;
+}
+function renderProfile(){
+ const u=me();if(!u)return;
+ $('profile-name').textContent=u.fullName;$('profile-handle').textContent='@'+u.username;
+ $('profile-bio').textContent=u.bio||'Add a short bio about yourself.';
+ $('profile-contact').textContent='Contact: '+u.contact;
+ $('profile-birthday').textContent='Date of birth: '+u.dob;
+ $('profile-avatar').innerHTML=u.photo?`<img src="${u.photo}" alt="Profile photo">`:escapeHTML((u.first[0]||'?').toUpperCase());
+ const mine=posts.filter(p=>normalize(p.user)===normalize(u.username));
+ $('post-count').textContent=mine.length;
+ $('follower-count').textContent=follows.filter(f=>normalize(f.to)===normalize(u.username)).length;
+ $('following-count').textContent=follows.filter(f=>normalize(f.from)===normalize(u.username)).length;
+ $('my-posts').innerHTML=mine.length?mine.map(p=>{const i=posts.indexOf(p);return `<div class="post-card">${escapeHTML(p.text||'')}${postMediaHTML(p)}${socialActionHTML('post',p,i)}</div>`}).join(''):'<p class="help">You have not posted anything yet.</p>';
+}
+function openEditProfile(){
+ const u=me();if(!u)return;
+ $('edit-fullname').value=u.fullName;$('edit-username').value=u.username;$('edit-bio').value=u.bio||'';$('edit-photo').value='';
+ hideError('profile-error');showScreen('edit-profile-screen');
+}
+function saveProfile(){
+ hideError('profile-error');const u=me();if(!u)return;
+ const full=$('edit-fullname').value.trim(),username=$('edit-username').value.trim().replace(/^@/,'');
+ if(!full||!username)return showError('profile-error','Name and username are required.');
+ if(username.length<3||!/^[a-zA-Z0-9._]+$/.test(username))return showError('profile-error','Username must be at least 3 characters and use letters, numbers, dots or underscores.');
+ if(users.some(x=>x!==u&&normalize(x.username)===normalize(username)))return showError('profile-error','That username is already taken.');
+ const file=$('edit-photo').files[0];
+ const finish=photo=>{u.fullName=full;const parts=full.split(/\s+/);u.first=parts[0];u.last=parts.slice(1).join(' ');u.username=username;u.bio=$('edit-bio').value.trim();if(photo!==undefined)u.photo=photo;currentUser=username;localStorage.setItem('currentUser',currentUser);localStorage.setItem('nfchat_users',JSON.stringify(users));renderProfile();showScreen('profile-screen')};
+ if(file){if(file.size>2*1024*1024)return showError('profile-error','Choose an image smaller than 2 MB.');const reader=new FileReader();reader.onload=()=>finish(reader.result);reader.readAsDataURL(file)}else finish(undefined);
+}
+function accountByUsername(username){return users.find(u=>normalize(u.username)===normalize(username))}
+function followKey(from,to){return normalize(from)+'>'+normalize(to)}
+function isFollowing(username){return follows.some(f=>followKey(f.from,f.to)===followKey(currentUser,username))}
+function toggleFollow(username){
+ if(!accountByUsername(username)||normalize(username)===normalize(currentUser))return;
+ if(isFollowing(username))follows=follows.filter(f=>followKey(f.from,f.to)!==followKey(currentUser,username));
+ else follows.push({from:currentUser,to:username,created:Date.now()});
+ localStorage.setItem('nfchat_follows',JSON.stringify(follows));
+ renderPeople();renderProfile();
+}
+function openPublicProfile(username){
+ const u=accountByUsername(username);if(!u)return;
+ viewedProfileUsername=u.username;
+ $('public-name').textContent=u.fullName;
+ $('public-handle').textContent='@'+u.username;
+ $('public-avatar').innerHTML=u.photo?`<img src="${u.photo}" alt="Profile photo">`:escapeHTML((u.first||u.fullName||'?')[0].toUpperCase());
+ const mine=posts.filter(p=>normalize(p.user)===normalize(u.username));
+ $('public-post-count').textContent=mine.length;
+ $('public-follower-count').textContent=follows.filter(f=>normalize(f.to)===normalize(u.username)).length;
+ $('public-following-count').textContent=follows.filter(f=>normalize(f.from)===normalize(u.username)).length;
+ $('public-bio').textContent=u.bio||'No bio yet.';
+ $('public-follow-button').textContent=isFollowing(u.username)?'Following':'Follow';
+ $('public-user-posts').innerHTML=mine.length?mine.map(p=>{const i=posts.indexOf(p);return `<article class="post-card"><div class="post-header"><span class="link" onclick="openPublicProfile('${escapeHTML(p.user)}')">@${escapeHTML(p.user)}</span></div><p>${escapeHTML(p.text||'')}</p>${postMediaHTML(p)}${socialActionHTML('post',p,i)}</article>`}).join(''):'<p class="help">This user has not published any posts yet.</p>';
+ showScreen('public-profile-screen');
+}
+function togglePublicFollow(){if(viewedProfileUsername)toggleFollow(viewedProfileUsername);if(viewedProfileUsername)openPublicProfile(viewedProfileUsername)}
+function messagePublicUser(){if(viewedProfileUsername)openPrivateChat(viewedProfileUsername)}
+function renderPeople(){
+ const list=users.filter(u=>normalize(u.username)!==normalize(currentUser));
+ $('people-list').innerHTML=list.length?list.map(u=>`<div class="person-item"><div class="meta" onclick="openPublicProfile('${escapeHTML(u.username)}')" style="cursor:pointer"><strong>${escapeHTML(u.fullName)}</strong><div class="help">@${escapeHTML(u.username)} · ${follows.filter(f=>normalize(f.to)===normalize(u.username)).length} followers</div></div><button class="${isFollowing(u.username)?'secondary':'light'}" onclick="toggleFollow('${escapeHTML(u.username)}')">${isFollowing(u.username)?'Following':'Follow'}</button><button onclick="openPrivateChat('${escapeHTML(u.username)}')">Message</button></div>`).join(''):'<p class="help">No other registered accounts yet. Invite someone to create an NF Chat account.</p>';
+}
+function renderFollowLists(mode){
+ const people=mode==='following'?follows.filter(f=>normalize(f.from)===normalize(currentUser)).map(f=>f.to):follows.filter(f=>normalize(f.to)===normalize(currentUser)).map(f=>f.from);
+ const unique=[...new Set(people)].map(accountByUsername).filter(Boolean);
+ const target=mode==='following'?'following-list':'followers-list';
+ $(target).innerHTML=unique.length?unique.map(u=>`<div class="person-item"><div class="meta"><strong>${escapeHTML(u.fullName)}</strong><div class="help">@${escapeHTML(u.username)}</div></div><button onclick="openPrivateChat('${escapeHTML(u.username)}')">Message</button></div>`).join(''):'<p class="help">No '+mode+' yet.</p>';
+}
+const PRESENCE_TTL=60000;
+function presenceKey(username){return 'nfchat_presence_'+normalize(username)}
+function markCurrentUserOnline(){
+ if(!currentUser)return;
+ try{localStorage.setItem(presenceKey(currentUser),JSON.stringify({username:currentUser,lastActive:Date.now()}));}catch(e){}
+}
+function isUserOnline(username){
+ const data=get(presenceKey(username),null);
+ return !!(data&&Date.now()-Number(data.lastActive||0)<PRESENCE_TTL);
+}
+function renderChatFriends(){
+ const box=$('chat-friends-list');if(!box)return;
+ const followingUsers=follows.filter(f=>normalize(f.from)===normalize(currentUser))
+  .map(f=>accountByUsername(f.to)).filter((u,i,a)=>u&&a.findIndex(x=>normalize(x.username)===normalize(u.username))===i);
+ if(!followingUsers.length){
+  box.innerHTML='<p class="help">You have no friends here yet. Follow people in the People or Search section and they will appear here.</p>';
+  return;
+ }
+ box.innerHTML=followingUsers.map(u=>{
+  const online=isUserOnline(u.username);
+  return `<div class="friend-row"><div class="meta"><strong>${escapeHTML(u.fullName)}</strong><div class="friend-status"><span class="presence-dot ${online?'online':''}"></span>${online?'Online':'Offline'} · @${escapeHTML(u.username)}</div></div><button class="light" onclick="openPrivateChat('${escapeHTML(u.username)}')">Chat</button></div>`;
+ }).join('');
+}
+function populateChatSelectors(){
+ const others=users.filter(u=>normalize(u.username)!==normalize(currentUser));
+ const opts='<option value="">Choose a registered account</option>'+others.map(u=>`<option value="${escapeHTML(u.username)}">${escapeHTML(u.fullName)} (@${escapeHTML(u.username)})</option>`).join('');
+ $('new-chat-user').innerHTML=opts;
+ $('group-members').innerHTML=others.map(u=>`<option value="${escapeHTML(u.username)}">${escapeHTML(u.fullName)} (@${escapeHTML(u.username)})</option>`).join('');
+}
+function privateId(a,b){return 'dm:'+ [normalize(a),normalize(b)].sort().join('|')}
+function openPrivateChat(username){
+ if(!accountByUsername(username)||normalize(username)===normalize(currentUser))return;
+ activeConversation={id:privateId(currentUser,username),type:'private',with:username};
+ showScreen('chat-screen');renderConversationList();renderChat();
+}
+function startPrivateChat(){const username=$('new-chat-user').value;if(!username)return alert('Choose a registered account first.');openPrivateChat(username)}
+function createGroup(){
+ const name=$('group-name').value.trim();
+ const members=[...$('group-members').selectedOptions].map(o=>o.value).filter(v=>accountByUsername(v));
+ if(!name)return alert('Enter a group name.');
+ if(!members.length)return alert('Select at least one registered member.');
+ const group={id:'group:'+Date.now()+':'+Math.random().toString(36).slice(2,8),name,createdBy:currentUser,members:[currentUser,...members],created:Date.now()};
+ groups.push(group);localStorage.setItem('nfchat_groups',JSON.stringify(groups));$('group-name').value='';
+ [...$('group-members').options].forEach(o=>o.selected=false);
+ activeConversation={id:group.id,type:'group'};
+ renderConversationList();renderChat();
+}
+function conversationLabel(c){
+ if(c.type==='group'){const g=groups.find(x=>x.id===c.id);return g?g.name:'Group conversation'}
+ const other=c.with||c.id.slice(3).split('|').find(x=>x!==normalize(currentUser));
+ const u=accountByUsername(other);return u?u.fullName+' (@'+u.username+')':'Private conversation';
+}
+function availableConversations(){
+ const dms=messages.filter(m=>m.type==='private'&&m.conversationId).map(m=>({id:m.conversationId,type:'private',with:m.from&&normalize(m.from)!==normalize(currentUser)?m.from:m.to}));
+ const groupChats=groups.filter(g=>g.members.some(x=>normalize(x)===normalize(currentUser))).map(g=>({id:g.id,type:'group'}));
+ const unique=new Map();[...dms,...groupChats].forEach(c=>unique.set(c.id,c));
+ if(activeConversation)unique.set(activeConversation.id,activeConversation);
+ return [...unique.values()].filter(c=>c.type==='group'?groups.some(g=>g.id===c.id&&g.members.some(x=>normalize(x)===normalize(currentUser))):true);
+}
+function selectConversation(id){
+ const c=availableConversations().find(x=>x.id===id);if(!c)return;
+ activeConversation=c;renderConversationList();renderChat();
+}
+function renderConversationList(){
+ const list=availableConversations();
+ $('conversation-list').innerHTML=list.length?'<h3 class="section-title">Your conversations</h3>'+list.map(c=>`<div class="conversation-item"><div class="meta"><strong>${escapeHTML(conversationLabel(c))}</strong><div class="help">${c.type==='group'?'Group conversation':'Private conversation'}</div></div><button class="light" onclick="selectConversation('${escapeHTML(c.id)}')">Open</button></div>`).join(''):'<p class="help">No conversations yet. Start a private chat or create a group above.</p>';
+}
+function sendMessage(){
+ if(!activeConversation)return alert('Open a conversation first.');
+ const text=$('chat-input').value.trim();if(!text)return;
+ const message={type:activeConversation.type,conversationId:activeConversation.id,from:currentUser,text,created:Date.now()};
+ if(activeConversation.type==='private')message.to=activeConversation.with;
+ messages.push(message);localStorage.setItem('nfchat_messages',JSON.stringify(messages));
+ $('chat-input').value='';renderChat();renderConversationList();
+}
+function renderChat(){
+ const panel=$('active-conversation');if(!panel)return;
+ if(!activeConversation){panel.style.display='none';$('chat-box').innerHTML='';return}
+ panel.style.display='block';$('conversation-title').textContent=conversationLabel(activeConversation);
+ $('conversation-kind').textContent=activeConversation.type==='group'?'Group chat · members: '+(groups.find(g=>g.id===activeConversation.id)?.members.length||0):'Private conversation';
+ const thread=messages.filter(m=>m.conversationId===activeConversation.id);
+ $('chat-box').innerHTML=thread.map(m=>`<div class="msg ${normalize(m.from)===normalize(currentUser)?'':'other'}">${escapeHTML(m.text)}<span class="msg-status">${escapeHTML(m.from||'')} · ${new Date(m.created||Date.now()).toLocaleString()}</span></div>`).join('')||'<p class="help">No messages yet. Say hello!</p>';
+ $('chat-box').scrollTop=$('chat-box').scrollHeight;
+}
+function escapeHTML(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function toggleDarkMode(){document.body.classList.toggle('dark');localStorage.setItem('nfchat_dark',document.body.classList.contains('dark'))}
+function clearOfflineData(){if(!confirm('Delete saved posts, messages and preferences on this device? Your account details will remain.'))return;['nfchat_posts','nfchat_messages','nfchat_groups','nfchat_follows','nfchat_topics','nfchat_privacy','nfchat_interactions','nfchat_whatsee','nfchat_notifications'].forEach(k=>localStorage.removeItem(k));posts=[];messages=[];groups=[];follows=[];activeConversation=null;localStorage.setItem('nfchat_posts',JSON.stringify(posts));renderPosts();renderChat();alert('Local posts, messages and preferences cleared.')}
+function saveTopics(){const values=[...document.querySelectorAll('.topic:checked')].map(x=>x.value);localStorage.setItem('nfchat_topics',JSON.stringify(values));alert('For You preferences saved on this device.')}
+function saveSelectSettings(ids,key){const obj={};ids.forEach(id=>obj[id]=$(id).value);localStorage.setItem('nfchat_'+key,JSON.stringify(obj));alert('Settings saved on this device.')}
+function saveWhatYouSee(){const obj={sensitive:$('sensitive-content').value,autoplay:$('autoplay-setting').value,language:$('language-setting').value,muted:$('muted-words').value};localStorage.setItem('nfchat_whatsee',JSON.stringify(obj));alert('Preferences saved on this device.')}
+function saveNotifications(){const obj={likes:$('notify-likes').checked,comments:$('notify-comments').checked,followers:$('notify-followers').checked,messages:$('notify-messages').checked};localStorage.setItem('nfchat_notifications',JSON.stringify(obj));alert('Notification preferences saved on this device.')}
+function changePassword(){
+ hideError('password-error');const a=$('change-password').value,b=$('change-password-confirm').value,u=me();
+ if(!a||!b)return showError('password-error','Enter and confirm your new password.');
+ if(a.length<8)return showError('password-error','Password must contain at least 8 characters.');
+ if(a!==b)return showError('password-error','Passwords do not match.');
+ if(!u)return showError('password-error','Account not found.');
+ u.password=a;localStorage.setItem('nfchat_users',JSON.stringify(users));$('change-password').value='';$('change-password-confirm').value='';alert('Password updated on this device.');
+}
+function updateStatus(){const b=$('network-status');if(navigator.onLine){b.textContent='Online';b.classList.remove('offline')}else{b.textContent='Offline';b.classList.add('offline')}}
+window.addEventListener('online',updateStatus);window.addEventListener('offline',updateStatus);
+if(localStorage.getItem('nfchat_dark')==='true')document.body.classList.add('dark');
+if(currentUser&&me())enterDashboard();else{currentUser='';localStorage.removeItem('currentUser');showScreen('signup-screen')}
+
+// Presence is refreshed while the app is open and becomes offline after 60 seconds.
+markCurrentUserOnline();
+setInterval(()=>{
+ if(currentUser){markCurrentUserOnline();if($('chat-screen')?.classList.contains('active'))renderChatFriends();}
+},20000);
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='visible'&&currentUser){markCurrentUserOnline();if($('chat-screen')?.classList.contains('active'))renderChatFriends();}
+});
+window.addEventListener('storage',e=>{
+ if(e.key&&e.key.startsWith('nfchat_presence_')&&$('chat-screen')?.classList.contains('active'))renderChatFriends();
+});
+</script>
+</body>
+</html>
